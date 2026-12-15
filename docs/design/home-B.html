@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>백미 홈 B안 — 배달 앱 구조</title>
+<style>
+  /* 색은 앱의 theme.ts(T)와 constants.ts(GRADES·PASTEL)를 그대로 옮겼어요 */
+  :root {
+    --bg: #ffffff; --ink: #1c1c21; --sub: #45474d; --mute: #8b8d94; --plane: #f5f6f8;
+    --line: #eceef2; --soft: #d9dbe0; --sun: #ffcf33; --sunSoft: #fff6d6; --sunDeep: #8a6a00; --heart: #e5533c;
+    --baek: #ffcf33; --jin: #ffb38a; --il: #c9dcff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; background: #e9eaee; color: var(--ink); padding: 28px 16px 60px; }
+  .page-title { text-align: center; font-size: 22px; font-weight: 900; letter-spacing: -0.8px; }
+  .page-sub { text-align: center; color: var(--sub); font-size: 14px; margin: 6px 0 24px; }
+  .phones { display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items: flex-start; }
+  .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .phone-label { font-weight: 800; font-size: 15px; }
+  .phone-label small { display: block; text-align: center; font-weight: 400; color: var(--mute); font-size: 12px; }
+  .phone { width: 375px; height: 780px; background: var(--bg); border-radius: 40px; border: 10px solid #16161a; position: relative; overflow: hidden; box-shadow: 0 20px 50px rgba(20,20,42,.18); }
+  .scroll { height: 100%; overflow-y: auto; padding-bottom: 150px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .status { height: 34px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: 13px; font-weight: 700; }
+  .body { padding: 0 20px; }
+
+  /* 맨 위: 동네 칩 (위치 권한 없이, 기록해 둔 동네 이름만 써요) */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 4px 20px 0; height: 48px; }
+  .town { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 800; letter-spacing: -0.6px; }
+  .town small { font-size: 12px; font-weight: 600; color: var(--mute); }
+  .town .caret { font-size: 12px; }
+  .profile { width: 36px; height: 36px; border-radius: 99px; background: var(--plane); display: flex; align-items: center; justify-content: center; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px 0; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); font-size: 13px; color: var(--sub); }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+  .search { display: flex; align-items: center; gap: 10px; background: var(--plane); border: 2px solid var(--sun); border-radius: 16px; height: 48px; padding: 0 16px; margin: 12px 20px 0; color: var(--mute); font-size: 15px; }
+
+  /* 종류 동그라미 */
+  .cats { display: flex; gap: 14px; overflow-x: auto; margin: 18px -20px 0; padding: 0 20px 4px; scrollbar-width: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cat { flex: 0 0 auto; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+  .cat .dot { width: 56px; height: 56px; border-radius: 99px; display: flex; align-items: center; justify-content: center; }
+  .cat.new .dot { outline: 1.5px dashed var(--soft); outline-offset: 2px; }
+
+  /* 큰 카드: 내 백미 n/100 + 1위 */
+  .mine { margin-top: 20px; background: var(--sun); border-radius: 24px; padding: 18px; }
+  .mine-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .mine-top b { font-size: 15px; }
+  .mine-top a { font-size: 13px; color: var(--ink); opacity: .75; text-decoration: none; }
+  .count { font-size: 34px; font-weight: 900; letter-spacing: -1.4px; margin-top: 2px; }
+  .count small { font-size: 18px; font-weight: 700; opacity: .6; }
+  .mine-sub { font-size: 13px; opacity: .8; margin-bottom: 10px; }
+  .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.6); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
+  .first { margin-top: 14px; background: #fff; border-radius: 18px; overflow: hidden; }
+  .first .photo { aspect-ratio: 16/9; font-size: 60px; }
+  .first .txt { padding: 12px 14px 14px; }
+  .first .name { font-size: 19px; font-weight: 800; letter-spacing: -0.6px; }
+  .top3 { display: flex; gap: 8px; margin-top: 10px; }
+  .top3 .t { flex: 1; background: rgba(255,255,255,.7); border-radius: 14px; padding: 8px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .top3 .t .photo { width: 36px; height: 36px; border-radius: 10px; font-size: 15px; flex: 0 0 auto; }
+  .top3 .t div { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top3 .t span { display: block; font-size: 11px; font-weight: 500; color: var(--sub); }
+
+  /* H2 */
+  .h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 28px 0 12px; }
+  .h2 h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.6px; }
+  .h2 a { color: var(--mute); font-size: 13px; text-decoration: none; }
+
+  /* 등급별 탭 */
+  .gtabs { display: flex; border-bottom: 1px solid var(--line); }
+  .gtab { flex: 1; text-align: center; padding: 10px 0; font-size: 15px; color: var(--mute); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .gtab.on { color: var(--ink); font-weight: 800; border-color: var(--sun); }
+  .gtab i { font-style: normal; font-size: 12px; margin-left: 3px; }
+  .gdesc { font-size: 12px; color: var(--mute); padding: 8px 0 2px; }
+
+  /* 목록 한 줄 (ItemRow) */
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row .n { width: 26px; text-align: center; font-weight: 800; font-size: 15px; }
+  .row .photo { width: 64px; height: 64px; border-radius: 14px; font-size: 24px; flex: 0 0 auto; }
+  .row .mid { flex: 1; min-width: 0; }
+  .row .mid b { display: block; font-size: 16px; }
+  .row .mid span { display: block; color: var(--mute); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+  .hearts { color: var(--heart); font-size: 12px; }
+
+  /* 사진 자리 */
+  .photo { position: relative; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.9); font-weight: 900; overflow: hidden; }
+  .p1 { background: linear-gradient(135deg, #f6b26b, #d9733b); }
+  .p2 { background: linear-gradient(135deg, #f7d08a, #e0a24a); }
+  .p3 { background: linear-gradient(135deg, #8fc9e8, #4f97c4); }
+  .p4 { background: linear-gradient(135deg, #f4c27a, #c98a3c); }
+  .p5 { background: linear-gradient(135deg, #e88f7a, #b8533f); }
+  .p6 { background: linear-gradient(135deg, #f3d9a4, #d6aa62); }
+  .p7 { background: linear-gradient(135deg, #f49a8b, #dd5a4a); }
+  .rank { position: absolute; top: 12px; left: 12px; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 99px; background: var(--baek); display: flex; align-items: center; justify-content: center; color: var(--ink); font-weight: 800; font-size: 17px; box-shadow: 0 2px 4px rgba(0,0,0,.15); }
+  .meta { color: var(--mute); font-size: 13px; margin-top: 2px; }
+  .meta .h { color: var(--heart); font-weight: 700; font-size: 12px; }
+  .quote { color: var(--sub); font-size: 14px; margin-top: 6px; }
+
+  /* 칭찬 많이 받은 다른 사람의 백미 */
+  .others { display: flex; gap: 12px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
+  .others::-webkit-scrollbar { display: none; }
+  .ocard { flex: 0 0 200px; border: 1px solid var(--line); border-radius: 18px; padding: 12px; }
+  .ocard .ph { display: flex; gap: 4px; height: 110px; }
+  .ocard .ph .photo { border-radius: 10px; font-size: 22px; }
+  .ocard .ph > .photo { flex: 2; }
+  .ocard .ph .col { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .ocard .ph .col .photo { flex: 1; }
+  .ocard b { display: block; font-size: 14px; margin-top: 10px; }
+  .ocard .love { display: inline-block; margin-top: 6px; background: #fdecea; color: var(--heart); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+
+  /* 찜한 곳 미리보기 */
+  .want { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--plane); margin-bottom: 8px; }
+  .want .ic { width: 40px; height: 40px; border-radius: 99px; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--heart); flex: 0 0 auto; }
+  .want b { display: block; font-size: 15px; }
+  .want span { display: block; font-size: 12px; color: var(--mute); margin-top: 1px; }
+
+  /* 빈 상태 */
+  .empty-box { border-radius: 18px; border: 1.5px dashed var(--soft); padding: 18px; text-align: center; color: var(--mute); font-size: 13px; line-height: 1.5; }
+  .empty-box b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+  .first-empty { margin-top: 14px; background: #fff; border-radius: 18px; padding: 18px; }
+  .first-empty b { font-size: 19px; display: block; letter-spacing: -0.5px; }
+  .first-empty p { color: var(--sub); font-size: 14px; margin-top: 6px; line-height: 1.45; }
+  .first-empty .go { margin-top: 12px; display: inline-block; font-weight: 700; color: #fff; background: var(--ink); padding: 9px 16px; border-radius: 99px; font-size: 14px; }
+
+  .fab { position: absolute; left: 50%; transform: translateX(-50%); bottom: 82px; height: 52px; padding: 0 22px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 14px rgba(0,0,0,.2); white-space: nowrap; }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: #fff; border-top: 1px solid var(--line); display: flex; padding-bottom: 8px; }
+  .tabs div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--mute); }
+  .tabs div.on { color: var(--ink); font-weight: 700; }
+
+  .notes { max-width: 820px; margin: 34px auto 0; background: #fff; border-radius: 18px; padding: 20px 22px; font-size: 14px; line-height: 1.6; color: var(--sub); }
+  .notes h3 { color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+  .notes li { margin-left: 18px; }
+  .tag-new { display: inline-block; background: var(--sunSoft); color: var(--sunDeep); font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; margin-left: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<!-- 앱의 Icon 그림을 그대로 옮겼어요. 중식·일식은 새로 그린 안이에요 -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></g></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.2-4 4.3-6 8-6s6.8 2 8 6"/></g></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></g></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></g></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.7 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heartFill" viewBox="0 0 24 24"><path d="M12 20s-7-4.3-7-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7 2.5C19 15.7 12 20 12 20z" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="c-hansik" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15h22a11 9 0 0 1-22 0z"/><path d="M8.5 15c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5M12 27h8"/></g></symbol>
+    <symbol id="c-gukbap" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h20v6a6 6 0 0 1-6 6h-8a6 6 0 0 1-6-6zM3 14h26"/><path d="M12 10c-1-2 1-3 0-5M17 10c-1-2 1-3 0-5M22 10c-1-2 1-3 0-5"/></g></symbol>
+    <symbol id="c-gogi" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h18l-2 16H9zM7 8l2-3h14l2 3"/><path d="M11 14c3 1 7 1 10 0M12 19c2.5.8 5.5.8 8 0"/></g></symbol>
+    <symbol id="c-myeon" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h22a11 8 0 0 1-22 0z"/><path d="M11 17c0-3 1.5-5 1.5-8M15.5 17c0-3 1-6 1-9M21 4l-6 13M26 5l-8 12"/></g></symbol>
+    <symbol id="c-sea" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c4-6 13-8 19 0-6 8-15 6-19 0zM23 16l5-5v10z"/></g><circle cx="10" cy="15" r="1.2" fill="#1c1c21"/></symbol>
+    <symbol id="c-bunsik" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 26L26 6"/><rect x="9" y="15" width="8" height="5" rx="2.5" transform="rotate(-45 13 17.5)"/><rect x="14.5" y="9.5" width="8" height="5" rx="2.5" transform="rotate(-45 18.5 12)"/></g></symbol>
+    <symbol id="c-cafe" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h16v8a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM22 14h2a3 3 0 0 1 0 6h-2"/><path d="M11 8c-1-2 1-3 0-4M16 8c-1-2 1-3 0-4"/></g></symbol>
+    <symbol id="c-bread" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 25V15a5 5 0 0 1 2-9h16a5 5 0 0 1 2 9v10z"/><path d="M12 12l2 2M17 11l2 2"/></g></symbol>
+    <symbol id="c-jungsik" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h22a11 8 0 0 1-22 0z"/><path d="M9 18c0-4 3-7 7-7s7 3 7 7M12.5 12.5l1.5 2M16 11v2.5M19.5 12.5l-1.5 2"/><path d="M22 4l-4 9M26 5l-6 8"/></g></symbol>
+    <symbol id="c-ilsik" viewBox="0 0 32 32"><g fill="none" stroke="#1c1c21" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="16" width="20" height="8" rx="4"/><path d="M6 17c3-5 7-7 10-7s7 2 10 7"/><path d="M11 13l2 3M16 11v4M21 13l-2 3"/></g></symbol>
+  </defs>
+</svg>
+
+<h1 class="page-title">B안 · 배달 앱 구조로 다시 짜기</h1>
+<p class="page-sub">동네 고르기 → 검색 → 종류 → 내 백미 → 등급별 → 칭찬 많이 받은 백미 → 찜 순서로 내려가요. 휴대폰 안을 위아래로 넘겨 보세요.</p>
+
+<div class="phones">
+
+  <!-- ───────── 기록이 있는 화면 (37곳) ───────── -->
+  <div class="phone-wrap">
+    <div class="phone-label">기록이 있을 때 <small>37곳을 고른 경우</small></div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="top">
+          <span class="town"><small>내가 기록한 동네</small>전체 <span class="caret">▾</span></span>
+          <span class="profile"><svg width="20" height="20"><use href="#i-user"/></svg></span>
+        </div>
+        <div class="chips">
+          <span class="chip on">전체</span><span class="chip">을지로</span><span class="chip">성수</span><span class="chip">망원</span><span class="chip">연남</span><span class="chip">마포</span><span class="chip">합정</span>
+        </div>
+        <div class="search"><svg width="20" height="20" style="color:#8b8d94"><use href="#i-search"/></svg>내 백미에서 식당·동네 찾기</div>
+
+        <div class="body">
+          <div class="cats">
+            <div class="cat"><div class="dot" style="background:#ffe8dc"><svg width="30" height="30"><use href="#c-hansik"/></svg></div>한식</div>
+            <div class="cat"><div class="dot" style="background:#fff1c4"><svg width="30" height="30"><use href="#c-gukbap"/></svg></div>국밥·탕</div>
+            <div class="cat"><div class="dot" style="background:#ffe1e6"><svg width="30" height="30"><use href="#c-gogi"/></svg></div>고기</div>
+            <div class="cat"><div class="dot" style="background:#e3f0ff"><svg width="30" height="30"><use href="#c-myeon"/></svg></div>면</div>
+            <div class="cat"><div class="dot" style="background:#dcf3fb"><svg width="30" height="30"><use href="#c-sea"/></svg></div>해산물</div>
+            <div class="cat"><div class="dot" style="background:#ffe8dc"><svg width="30" height="30"><use href="#c-bunsik"/></svg></div>분식</div>
+            <div class="cat"><div class="dot" style="background:#eee8ff"><svg width="30" height="30"><use href="#c-cafe"/></svg></div>카페</div>
+            <div class="cat"><div class="dot" style="background:#fff1c4"><svg width="30" height="30"><use href="#c-bread"/></svg></div>빵집</div>
+            <div class="cat new"><div class="dot" style="background:#ffe1e6"><svg width="30" height="30"><use href="#c-jungsik"/></svg></div>중식</div>
+            <div class="cat new"><div class="dot" style="background:#e3f0ff"><svg width="30" height="30"><use href="#c-ilsik"/></svg></div>일식</div>
+          </div>
+
+          <!-- 가장 크게: 내 백미 -->
+          <div class="mine">
+            <div class="mine-top"><b>내 백미</b><a href="#">카톡으로 자랑하기 · 100칸 전체 ›</a></div>
+            <div class="count">37<small>/100</small></div>
+            <div class="mine-sub">평생 단 100곳, 백미판에 63칸이 남았어요</div>
+            <div class="bar"><i style="width:37%"></i></div>
+            <div class="first">
+              <div class="photo p1">온<span class="rank">1</span></div>
+              <div class="txt">
+                <div class="name">온기국밥</div>
+                <div class="meta">백미 · 을지로 · 국밥·탕 · 순대국 <span class="h">♥ 24</span></div>
+                <div class="quote">“새벽에도 든든하게 속을 데워 주는 한 그릇이에요”</div>
+              </div>
+            </div>
+            <div class="top3">
+              <div class="t"><div class="photo p2">소</div><div>2 소담한상<span>성수 · 한식</span></div></div>
+              <div class="t"><div class="photo p3">바</div><div>3 바다곳간<span>망원 · 해산물</span></div></div>
+            </div>
+          </div>
+
+          <!-- 등급별 탭 -->
+          <div class="h2"><h2>등급별로 보기</h2><a href="#">전체 ›</a></div>
+          <div class="gtabs">
+            <div class="gtab on">백미<i>9</i></div>
+            <div class="gtab">진미<i>14</i></div>
+            <div class="gtab">일미<i>14</i></div>
+          </div>
+          <div class="gdesc">평생 다시 갈 최고의 맛이에요</div>
+          <div class="row"><span class="n">1</span><div class="photo p1">온</div><div class="mid"><b>온기국밥</b><span>새벽에도 든든하게 속을 데워 주는 한 그릇이에요</span></div><div class="end"><span class="pill" style="background:#ffcf33">백미</span><span class="hearts">♥ 24</span></div></div>
+          <div class="row"><span class="n">2</span><div class="photo p2">소</div><div class="mid"><b>소담한상</b><span>반찬 하나하나 정성이 느껴져요</span></div><div class="end"><span class="pill" style="background:#ffcf33">백미</span><span class="hearts">♥ 12</span></div></div>
+          <div class="row"><span class="n">8</span><div class="photo p4">한</div><div class="mid"><b>한결칼국수</b><span>바지락 국물이 깊고 시원해요</span></div><div class="end"><span class="pill" style="background:#ffcf33">백미</span></div></div>
+
+          <!-- 칭찬 많이 받은 다른 사람의 백미 -->
+          <div class="h2"><h2>칭찬 많이 받은 다른 사람의 백미</h2></div>
+          <div class="others">
+            <div class="ocard"><div class="ph"><div class="photo p5">숯</div><div class="col"><div class="photo p3">바</div><div class="photo p6">고</div></div></div><b>맛길따라의 백미</b><span class="meta">62/100</span> <span class="love">♥ 128</span></div>
+            <div class="ocard"><div class="ph"><div class="photo p4">면</div><div class="col"><div class="photo p1">온</div><div class="photo p7">골</div></div></div><b>국물러버의 백미</b><span class="meta">41/100</span> <span class="love">♥ 87</span></div>
+            <div class="ocard"><div class="ph"><div class="photo p6">빵</div><div class="col"><div class="photo p2">소</div><div class="photo p3">바</div></div></div><b>빵순례의 백미</b><span class="meta">28/100</span> <span class="love">♥ 54</span></div>
+          </div>
+          <p class="meta" style="margin-top:8px">♥를 많이 받은 순서로 보여 드려요</p>
+
+          <!-- 찜한 곳 미리보기 -->
+          <div class="h2"><h2>찜한 곳</h2><a href="#">모두 보기 ›</a></div>
+          <div class="want"><span class="ic"><svg width="20" height="20"><use href="#i-heartFill"/></svg></span><div><b>달빛우동</b><span>합정 · 맛길따라님의 백미에서 찜했어요</span></div></div>
+          <div class="want"><span class="ic"><svg width="20" height="20"><use href="#i-heartFill"/></svg></span><div><b>초록식탁</b><span>성수 · 국물러버님의 백미에서 찜했어요</span></div></div>
+        </div>
+      </div>
+      <div class="fab"><svg width="20" height="20" style="color:#ffcf33"><use href="#i-plus"/></svg>백미 채우기</div>
+      <div class="tabs">
+        <div class="on"><svg width="22" height="22"><use href="#i-home"/></svg>홈</div>
+        <div><svg width="22" height="22"><use href="#i-grid"/></svg>백미판</div>
+        <div><svg width="22" height="22"><use href="#i-compass"/></svg>둘러보기</div>
+        <div><svg width="22" height="22"><use href="#i-heart"/></svg>찜</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────── 빈 화면 (0곳) ───────── -->
+  <div class="phone-wrap">
+    <div class="phone-label">처음 시작할 때 <small>아직 0곳인 경우</small></div>
+    <div class="phone">
+      <div class="scroll">
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="top">
+          <span class="town"><small>내가 기록한 동네</small>전체 <span class="caret">▾</span></span>
+          <span class="profile"><svg width="20" height="20"><use href="#i-user"/></svg></span>
+        </div>
+        <div class="chips">
+          <span class="chip on">전체</span><span class="chip" style="border-style:dashed;color:#8b8d94">기록하면 동네가 여기 생겨요</span>
+        </div>
+        <div class="search"><svg width="20" height="20" style="color:#8b8d94"><use href="#i-search"/></svg>내 백미에서 식당·동네 찾기</div>
+
+        <div class="body">
+          <div class="cats">
+            <div class="cat"><div class="dot" style="background:#ffe8dc"><svg width="30" height="30"><use href="#c-hansik"/></svg></div>한식</div>
+            <div class="cat"><div class="dot" style="background:#fff1c4"><svg width="30" height="30"><use href="#c-gukbap"/></svg></div>국밥·탕</div>
+            <div class="cat"><div class="dot" style="background:#ffe1e6"><svg width="30" height="30"><use href="#c-gogi"/></svg></div>고기</div>
+            <div class="cat"><div class="dot" style="background:#e3f0ff"><svg width="30" height="30"><use href="#c-myeon"/></svg></div>면</div>
+            <div class="cat"><div class="dot" style="background:#dcf3fb"><svg width="30" height="30"><use href="#c-sea"/></svg></div>해산물</div>
+            <div class="cat"><div class="dot" style="background:#ffe8dc"><svg width="30" height="30"><use href="#c-bunsik"/></svg></div>분식</div>
+            <div class="cat"><div class="dot" style="background:#eee8ff"><svg width="30" height="30"><use href="#c-cafe"/></svg></div>카페</div>
+            <div class="cat"><div class="dot" style="background:#fff1c4"><svg width="30" height="30"><use href="#c-bread"/></svg></div>빵집</div>
+            <div class="cat new"><div class="dot" style="background:#ffe1e6"><svg width="30" height="30"><use href="#c-jungsik"/></svg></div>중식</div>
+            <div class="cat new"><div class="dot" style="background:#e3f0ff"><svg width="30" height="30"><use href="#c-ilsik"/></svg></div>일식</div>
+          </div>
+
+          <div class="mine">
+            <div class="mine-top"><b>내 백미</b></div>
+            <div class="count">0<small>/100</small></div>
+            <div class="mine-sub">나만의 백미를 시작해요. 평생 단 100곳을 골라요</div>
+            <div class="bar"><i style="width:0%"></i></div>
+            <div class="first-empty">
+              <b>첫 번째 백미를 골라 보세요</b>
+              <p>상호만 넣으면 식당을 찾아 줘요. 네이버지도·카카오맵에서 '공유 → 백미'로 바로 보낼 수도 있어요.</p>
+              <span class="go">＋ 백미 채우기</span>
+            </div>
+          </div>
+
+          <div class="h2"><h2>등급별로 보기</h2></div>
+          <div class="gtabs">
+            <div class="gtab on">백미<i>0</i></div>
+            <div class="gtab">진미<i>0</i></div>
+            <div class="gtab">일미<i>0</i></div>
+          </div>
+          <div class="empty-box" style="margin-top:12px"><b>기록하면 등급별로 모아 드려요</b>백미는 평생 다시 갈 최고의 맛, 진미는 특별히 맛있는 귀한 맛, 일미는 믿고 가는 맛있는 집이에요.</div>
+
+          <div class="h2"><h2>칭찬 많이 받은 다른 사람의 백미</h2></div>
+          <div class="others">
+            <div class="ocard"><div class="ph"><div class="photo p5">숯</div><div class="col"><div class="photo p3">바</div><div class="photo p6">고</div></div></div><b>맛길따라의 백미</b><span class="meta">62/100</span> <span class="love">♥ 128</span></div>
+            <div class="ocard"><div class="ph"><div class="photo p4">면</div><div class="col"><div class="photo p1">온</div><div class="photo p7">골</div></div></div><b>국물러버의 백미</b><span class="meta">41/100</span> <span class="love">♥ 87</span></div>
+          </div>
+          <p class="meta" style="margin-top:8px">♥를 많이 받은 순서로 보여 드려요</p>
+
+          <div class="h2"><h2>찜한 곳</h2></div>
+          <div class="empty-box"><b>가고 싶은 곳을 모아 두세요</b>다른 사람의 백미를 구경하다 마음에 드는 곳을 찜하면 여기에 모여요.</div>
+        </div>
+      </div>
+      <div class="fab"><svg width="20" height="20" style="color:#ffcf33"><use href="#i-plus"/></svg>백미 채우기</div>
+      <div class="tabs">
+        <div class="on"><svg width="22" height="22"><use href="#i-home"/></svg>홈</div>
+        <div><svg width="22" height="22"><use href="#i-grid"/></svg>백미판</div>
+        <div><svg width="22" height="22"><use href="#i-compass"/></svg>둘러보기</div>
+        <div><svg width="22" height="22"><use href="#i-heart"/></svg>찜</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>B안에서 달라지는 점</h3>
+  <ul>
+    <li>맨 위에서 동네를 골라요. 위치 권한은 쓰지 않고, 내가 기록할 때 적은 동네 이름만 모아서 보여 드려요.</li>
+    <li>노란 머리띠 대신 노란 '내 백미' 큰 카드가 화면에서 가장 크게 보여요. 진행 막대와 1위 사진, 2·3위가 한 카드에 들어 있어요.</li>
+    <li>'등급별로 보기'에서 백미·진미·일미를 탭으로 바꿔 가며 봐요.</li>
+    <li>다른 사람의 백미는 ♥를 많이 받은 순서로 보여 드려요.</li>
+    <li>찜한 곳 두 곳을 홈에서 바로 볼 수 있어요.</li>
+    <li>지금 홈에 있는 배너 3장은 빠져요. 같은 일은 '내 백미' 카드 위의 '카톡으로 자랑하기'·'100칸 전체'와 '칭찬 많이 받은 다른 사람의 백미'로 이어져요.</li>
+    <li>종류 동그라미는 A안과 같아요. <span class="tag-new">새 그림</span> 중식·일식은 아이콘을 새로 그려야 해요.</li>
+  </ul>
+  <p style="margin-top:8px">식당 이름과 사진은 보여 드리려고 지어낸 예시예요. 실제 앱에서는 기록한 사진이 들어가요.</p>
+</div>
+
+</body>
+</html>
