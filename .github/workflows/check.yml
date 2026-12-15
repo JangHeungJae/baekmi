@@ -1,0 +1,24 @@
+name: 검사 (타입·린트)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # expo-env.d.ts는 .gitignore에 있어 저장소에 없으므로 검사 전에 만든다
+      - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
+      - name: 타입 검사
+        run: npx tsc --noEmit
+      - name: 린트
+        run: npx expo lint
